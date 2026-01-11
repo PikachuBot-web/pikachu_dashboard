@@ -1,3 +1,4 @@
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 import { NextApiRequest, NextApiResponse } from 'next';
 import {
   AccessToken,
@@ -23,16 +24,21 @@ async function exchangeToken(code: string): Promise<AccessToken> {
     'Content-Type': 'application/x-www-form-urlencoded',
   };
 
-  const response = await fetch(`${API_ENDPOINT}/oauth2/token`, {
+  // 1. كنديروا الطلب أولاً
+  const response = await fetch('https://discord.com/api/oauth2/token', {
     headers,
     method: 'POST',
     body: new URLSearchParams(data),
   });
 
+  // 2. كنشوفوا واش الطلب نجح
   if (response.ok) {
     return (await response.json()) as AccessToken;
   } else {
-    throw new Error('Failed to exchange token');
+    // 3. إلى فشل، كنطبعوا السبب الحقيقي فـ الـ Terminal
+    const errorBody = await response.json();
+    console.error("❌ Discord API Error Details:", errorBody);
+    throw new Error(`Failed to exchange token: ${JSON.stringify(errorBody)}`);
   }
 }
 
@@ -41,10 +47,8 @@ const querySchema = z.object({
   state: z
     .string()
     .optional()
-    //Handle unsupported locales
     .transform((v) => {
       if (i18n == null || v == null) return undefined;
-
       return i18n.locales.find((locale) => locale === v);
     }),
 });
@@ -56,9 +60,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(400).json('Invalid query param');
   }
 
-  const { code, state } = query.data;
-  const token = await exchangeToken(code);
+  try {
+    const { code, state } = query.data;
+    const token = await exchangeToken(code);
 
-  setServerSession(req, res, token);
-  res.redirect(state ? `/${state}/user/home` : `/user/home`);
+    setServerSession(req, res, token);
+    res.redirect(state ? `/${state}/user/home` : `/user/home`);
+  } catch (error) {
+    console.error("Auth Handler Error:", error);
+    res.status(500).send("Authentication failed. Check server logs.");
+  }
 }
