@@ -40,7 +40,7 @@ export function StyledChart(props: ChartProps) {
       fillOpacity: 1,
       discrete: [],
       shape: 'circle',
-      radius: 2,
+      // radius: 2, // تم حذف هذا السطر لأنه يسبب خطأ في Build
       offsetX: 0,
       offsetY: 0,
       showNullDataPoints: true,
